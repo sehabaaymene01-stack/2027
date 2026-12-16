@@ -145,3 +145,14 @@ export function yearInfo(ref: string = today()) {
   const elapsed = diffDays(start, ref) + 1
   return { phase: 'during' as const, daysUntilStart: 0, daysElapsed: elapsed, daysRemaining: total - elapsed, total, progress: elapsed / total }
 }
+
+const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+
+/** Prochaine occurrence annuelle d'une date (anniversaire…) à partir de ref, ref incluse. 29 février → 1er mars les années non bissextiles. */
+export function nextOccurrence(date: string, ref: string): string {
+  const md = date.slice(5)
+  const at = (y: number) => (md === '02-29' && !isLeap(y) ? `${y}-03-01` : `${y}-${md}`)
+  const y = Number(ref.slice(0, 4))
+  const cand = at(y)
+  return cand >= ref ? cand : at(y + 1)
+}

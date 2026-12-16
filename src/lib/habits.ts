@@ -137,3 +137,14 @@ export function countDone(records: HabitRecord[], from: string, to: string): num
 export function habitsForDay(habits: Habit[], iso: string): Habit[] {
   return habits.filter((h) => !h.archived && isScheduled(h, iso))
 }
+
+/** Série de jours consécutifs présents dans `dates` (si aujourd'hui manque encore, part d'hier). */
+export function sessionStreak(dates: Set<string>, ref: string): number {
+  let d = dates.has(ref) ? ref : addDays(ref, -1)
+  let n = 0
+  while (dates.has(d)) {
+    n++
+    d = addDays(d, -1)
+  }
+  return n
+}

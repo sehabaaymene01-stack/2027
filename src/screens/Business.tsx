@@ -24,7 +24,7 @@ function BusinessHome() {
   const [tab, setTab] = useState<'activites' | 'idees' | 'comparer'>('activites')
   const [newBiz, setNewBiz] = useState(false)
   const [sale, setSale] = useState(false)
-  const list = useLiveQuery(() => db.businesses.orderBy('order').toArray()) || []
+  const list = useLiveQuery(() => db.businesses.toArray().then((l) => l.sort((a, b) => a.order - b.order))) || []
   const tx = useLiveQuery(() => db.bizTx.toArray()) || []
   const month = monthKey(t)
   return (
