@@ -91,7 +91,7 @@ export function ReminderBanner() {
         return setTimeout(async () => {
           try {
             const reg = await navigator.serviceWorker?.getRegistration()
-            if (reg) await reg.showNotification('2027 — Nouvelle Ère', { body: r.text, icon: '/icons/icon-192.png', tag: r.id })
+            if (reg) await reg.showNotification('2027 — Nouvelle Ère', { body: r.text, icon: new URL('icons/icon-192.png', document.baseURI).href, tag: r.id })
             else new Notification('2027 — Nouvelle Ère', { body: r.text })
           } catch {
             /* notifications non disponibles */

@@ -3,7 +3,9 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vite'
 
+// base relative : l'app fonctionne à la racine d'un domaine comme dans un sous-dossier (ex. GitHub Pages).
 export default defineConfig({
+  base: './',
   plugins: [
     react(),
     tailwindcss(),
@@ -16,8 +18,8 @@ export default defineConfig({
         short_name: '2027',
         description: 'Ton quartier général personnel pour transformer ta vie en 2027.',
         lang: 'fr',
-        start_url: '/',
-        scope: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#090B0A',
@@ -30,7 +32,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
-        navigateFallback: '/index.html',
+        navigateFallback: 'index.html',
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus, ChevronLeft, ChevronRight, Wand2, CalendarClock } from 'lucide-react'
 import { db } from '../db/db'
@@ -21,6 +21,46 @@ export default function Planner() {
   const [month, setMonth] = useState(monthKey(t))
   const [sheet, setSheet] = useState<{ task?: Task; defaults?: Partial<Task> } | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
+  // Déplacement tactile : appui long sur une tâche, puis « Déplacer ici » sur le jour voulu (le glisser-déposer HTML5 n'est pas fiable sur iPhone).
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressStart = useRef<{ x: number; y: number } | null>(null)
+  const justLong = useRef(false)
+  const cancelPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current)
+    pressTimer.current = null
+  }
+  const longPress = (id: string) => ({
+    onPointerDown: (e: RPointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      pressStart.current = { x: e.clientX, y: e.clientY }
+      cancelPress()
+      pressTimer.current = setTimeout(() => {
+        justLong.current = true
+        setDragId(id)
+        navigator.vibrate?.(15)
+      }, 450)
+    },
+    onPointerMove: (e: RPointerEvent) => {
+      const s0 = pressStart.current
+      if (s0 && Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 8) cancelPress()
+    },
+    onPointerUp: cancelPress,
+    // Après un appui long, le relâchement ne doit pas ouvrir/cocher la tâche.
+    onClickCapture: (e: RMouseEvent) => {
+      if (justLong.current) {
+        justLong.current = false
+        e.stopPropagation()
+        e.preventDefault()
+      }
+    },
+    onPointerCancel: cancelPress,
+  })
+  const moveTo = (d: string) => {
+    const id = dragId
+    setDragId(null)
+    // Replanifier n'est pas un report : postponeCount n'est pas modifié.
+    if (id) void run(() => db.tasks.update(id, { date: d, updatedAt: Date.now() }), 'Tâche replanifiée')
+  }
   const tasks = useLiveQuery(() => db.tasks.toArray()) || []
   const habits = useLiveQuery(() => db.habits.toArray()) || []
   const goals = useLiveQuery(() => db.goals.filter((g) => g.status === 'active').toArray()) || []
@@ -151,30 +191,40 @@ export default function Planner() {
               <ChevronRight size={18} />
             </button>
           </div>
-          <p className="px-1 text-[12px] text-muted">Astuce : fais glisser une tâche sur un autre jour pour la replanifier (souris ou glisser‑déposer), ou utilise la flèche pour la reporter.</p>
+          {dragId ? (
+            <div className="sticky top-2 z-20 flex items-center justify-between gap-2 rounded-2xl bg-accent px-4 py-2.5 text-[13.5px] font-semibold text-accent-ink shadow-lg">
+              <span>Choisis le jour où déplacer la tâche</span>
+              <button className="rounded-full bg-black/15 px-3 py-1 text-[12.5px]" onClick={() => setDragId(null)}>Annuler</button>
+            </div>
+          ) : (
+            <p className="px-1 text-[12px] text-muted">Astuce : appuie longuement sur une tâche (ou fais-la glisser à la souris) pour la déplacer sur un autre jour.</p>
+          )}
           {week.map((d) => {
             const list = (byDate.get(d) || []).sort(sortTasks)
             return (
               <div
                 key={d}
                 onDragOver={(e) => e.preventDefault()}
-                onDrop={() => {
-                  if (dragId) void run(() => db.tasks.update(dragId, { date: d, updatedAt: Date.now() }), 'Tâche replanifiée')
-                  setDragId(null)
-                }}
+                onDrop={() => moveTo(d)}
               >
                 <Section
                   title={`${dayName(d)} ${Number(d.slice(8))}${d === t ? ' · aujourd’hui' : ''}`}
                   action={
-                    <button className="text-accent" onClick={() => setSheet({ defaults: { date: d } })} aria-label="Ajouter">
-                      <Plus size={16} />
-                    </button>
+                    dragId ? (
+                      <button className="rounded-full bg-accent px-3 py-1 text-[12.5px] font-semibold text-accent-ink" onClick={() => moveTo(d)}>
+                        Déplacer ici
+                      </button>
+                    ) : (
+                      <button className="text-accent" onClick={() => setSheet({ defaults: { date: d } })} aria-label="Ajouter">
+                        <Plus size={16} />
+                      </button>
+                    )
                   }
                 >
                   {list.length ? (
                     <List>
                       {list.map((x) => (
-                        <div key={x.id} draggable onDragStart={() => setDragId(x.id)}>
+                        <div key={x.id} draggable onDragStart={() => setDragId(x.id)} {...longPress(x.id)} className={cx('select-none [-webkit-touch-callout:none]', dragId === x.id && 'rounded-2xl ring-2 ring-accent')}>
                           <TaskRow task={x} onEdit={(task) => setSheet({ task })} />
                         </div>
                       ))}
